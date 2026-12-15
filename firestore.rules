@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function approved() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && me().status == 'approved'
+        && me().role in ['Admin', 'Director', 'Employee'];
+    }
+    function approver() { return approved() && me().role in ['Admin', 'Director']; }
+
+    // Accounts. The very first account becomes Admin; everyone else starts pending with no role.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || approver());
+      allow create: if signedIn() && request.auth.uid == uid && (
+        (!exists(/databases/$(database)/documents/meta/bootstrap)
+          && request.resource.data.role == 'Admin' && request.resource.data.status == 'approved')
+        || (request.resource.data.status == 'pending' && request.resource.data.role == null)
+      );
+      allow update, delete: if approver();
+    }
+
+    match /meta/bootstrap {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.firstUid == request.auth.uid;
+    }
+
+    // Dropdown lists (groups, sizes, units, suppliers, places) - any approved user may add options
+    match /masters/{docId} {
+      allow read, create, update: if approved();
+      allow delete: if false;
+    }
+
+    // Saved bills
+    match /consumables/{billId} {
+      allow read, create: if approved();
+      allow update: if false;
+      allow delete: if approver();
+    }
+  }
+}
