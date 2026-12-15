@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { requestAccess } from "../../lib/users";
 import { ROLES, roleLabel } from "../../lib/permissions";
+import loginArt from "../../assets/login-art.jpeg";
 import "./LoginPage.css";
 
 function friendly(err) {
@@ -65,16 +66,7 @@ export default function LoginPage() {
     <div className="auth-shell">
       <aside className="auth-art">
         <div className="auth-logo"><span className="mono-mark">ST</span>Consumables</div>
-        <div>
-          <h2>Every bill, accounted for.</h2>
-          <p>Record each purchase of electrodes, gases and accessories as the bill arrives. Totals and GST are worked out as you type.</p>
-        </div>
-        <div className="ledger" aria-hidden="true">
-          <div><b>Electrodes 6013</b><i /><span>Nos.</span></div>
-          <div><b>Electrodes 7018</b><i /><span>Kg.</span></div>
-          <div><b>Gases O2</b><i /><span>Cm. M</span></div>
-          <div><b>Gases CO2</b><i /><span>Ltrs.</span></div>
-        </div>
+        <img className="auth-image" src={loginArt} alt="" />
       </aside>
 
       <main className="auth-main">
