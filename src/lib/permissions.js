@@ -53,6 +53,8 @@ export function deleteBlockReason(me, target) {
   return "";
 }
 
-// Consumables entries: enter + view -> every approved user. Deleting a saved bill -> Director / Admin only.
+// Consumables entries: enter + view -> every approved user. Editing or deleting a saved bill -> Director / Admin only.
 export const canUseEntries = hasDataEntryAccess;
 export const canDeleteBills = isApprover;
+
+export const canEditBills = isApprover;

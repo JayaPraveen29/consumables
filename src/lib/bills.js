@@ -1,6 +1,6 @@
 // lib/bills.js - one document per bill in `consumables`, with the item rows inside it.
 import {
-  addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, serverTimestamp,
+  addDoc, collection, deleteDoc, doc, limit, updateDoc, onSnapshot, orderBy, query, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../firebase";
 
@@ -29,7 +29,8 @@ export function calcBill(rows, transport, roundOff) {
   return { subtotal, gstTotal, total };
 }
 
-export async function saveBill({ head, rows, transport, roundOff, profile }) {
+// validates the form values and builds the fields stored on a bill (shared by save and edit)
+function buildBill({ head, rows, transport, roundOff }) {
   if (!head.billNo.trim()) throw new Error("Enter the Bill No.");
   if (!head.supplier) throw new Error("Select the Supplier.");
   const used = rows.filter((r) => r.group || r.category || r.item || r.qty || r.rate);
@@ -46,11 +47,25 @@ export async function saveBill({ head, rows, transport, roundOff, profile }) {
     qty: num(r.qty), rate: num(r.rate), gst: num(r.gst), ...calcRow(r),
   }));
   const t = calcBill(used, transport, roundOff);
-  return addDoc(collection(db, "consumables"), {
+  return {
     ...head, billNo: head.billNo.trim(),
     items, subtotal: t.subtotal, gstTotal: t.gstTotal,
     transport: num(transport), roundOff: num(roundOff), total: t.total,
+  };
+}
+
+export async function saveBill({ head, rows, transport, roundOff, profile }) {
+  return addDoc(collection(db, "consumables"), {
+    ...buildBill({ head, rows, transport, roundOff }),
     createdBy: profile.uid, createdByName: profile.name, createdAt: serverTimestamp(),
+  });
+}
+
+// edits a saved bill in place; who entered it (createdBy / createdAt) is kept as it was
+export async function updateBill(id, { head, rows, transport, roundOff, profile }) {
+  return updateDoc(doc(db, "consumables", id), {
+    ...buildBill({ head, rows, transport, roundOff }),
+    updatedBy: profile.uid, updatedByName: profile.name, updatedAt: serverTimestamp(),
   });
 }
 
