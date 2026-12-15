@@ -36,7 +36,7 @@ export async function saveBill({ head, rows, transport, roundOff, profile }) {
   if (!used.length) throw new Error("Add at least one item.");
   used.forEach((r, i) => {
     const n = `Item ${i + 1}`;
-    if (!r.group || !r.category || !r.item) throw new Error(`${n}: choose the Item Group, Category and Item.`);
+    if (!r.group || !r.item) throw new Error(`${n}: choose the Item Group and Item.`);
     if (!r.unit) throw new Error(`${n}: choose the Item Unit.`);
     if (!(num(r.qty) > 0)) throw new Error(`${n}: enter the Qty.`);
     if (r.rate === "" || num(r.rate) < 0) throw new Error(`${n}: enter the Rate.`);
@@ -47,7 +47,7 @@ export async function saveBill({ head, rows, transport, roundOff, profile }) {
   }));
   const t = calcBill(used, transport, roundOff);
   return addDoc(collection(db, "consumables"), {
-    ...head, billNo: head.billNo.trim(), poNo: head.poNo.trim(),
+    ...head, billNo: head.billNo.trim(),
     items, subtotal: t.subtotal, gstTotal: t.gstTotal,
     transport: num(transport), roundOff: num(roundOff), total: t.total,
     createdBy: profile.uid, createdByName: profile.name, createdAt: serverTimestamp(),

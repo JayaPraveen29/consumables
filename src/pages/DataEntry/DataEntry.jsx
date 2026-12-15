@@ -1,17 +1,18 @@
 // pages/DataEntry/DataEntry.jsx - one bill (header + any number of item rows). Every dropdown has a + to add an option and a bin icon next to each option to delete it.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { listenCatalog, addOption, removeOption } from "../../lib/masters";
+import { listenCatalog, addOption, removeOption, NO_CATEGORY } from "../../lib/masters";
 import { blankRow, calcRow, calcBill, fyOf, fyOptions, inr, saveBill } from "../../lib/bills";
 import "./DataEntry.css";
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const blankHead = () => ({ fy: fyOf(), unit: "SIEC", poNo: "", poDate: "", recdOn: "", billNo: "", billDate: today(), supplier: "", place: "" });
+const blankHead = () => ({ fy: fyOf(), unit: "SIEC", recdOn: "", billNo: "", billDate: today(), supplier: "", place: "" });
 
 const TrashIcon = () => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>;
 
 function Pick({ label, value, options, onChange, onAdd, onDelete, addDisabled, addHint, required }) {
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState({ up: false, max: 248 });
   const box = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -27,12 +28,22 @@ function Pick({ label, value, options, onChange, onAdd, onDelete, addDisabled, a
       <span className="lbl">{label}{required && <i className="req"> *</i>}</span>
       <div className="pick">
         <div className="dd" ref={box}>
-          <button type="button" className={`dd-trigger ${value ? "" : "placeholder"}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button type="button" className={`dd-trigger ${value ? "" : "placeholder"}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => {
+            if (!open && box.current) {
+              // open upward when there is not enough room below the box
+              const r = box.current.getBoundingClientRect();
+              const below = window.innerHeight - r.bottom - 12;
+              const above = r.top - 12;
+              const up = below < 248 && above > below;
+              setPlace({ up, max: Math.max(120, Math.min(248, up ? above : below)) });
+            }
+            setOpen((o) => !o);
+          }}>
             <span>{value || "Select"}</span>
             <svg className="ico dd-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
           </button>
           {open && (
-            <ul className="dd-menu" role="listbox" aria-label={label}>
+            <ul className={`dd-menu ${place.up ? "up" : ""}`} style={{ maxHeight: place.max }} role="listbox" aria-label={label}>
               <li><button type="button" className="dd-opt muted" onClick={() => choose("")}>Select</button></li>
               {options.length === 0 && <li className="dd-empty">No options yet</li>}
               {options.map((o) => (
@@ -121,10 +132,12 @@ export default function DataEntry() {
   const setH = (k, v) => setHead((h) => ({ ...h, [k]: v }));
   const setRow = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const groups = cat.groups || {};
+  // a blank Category is stored under a hidden key, so Items can be used without choosing one
+  const ck = (r) => r.category || NO_CATEGORY;
   const opts = {
-    category: (r) => Object.keys(groups[r.group] || {}),
-    item: (r) => Object.keys(groups[r.group]?.[r.category] || {}),
-    size: (r) => groups[r.group]?.[r.category]?.[r.item] || [],
+    category: (r) => Object.keys(groups[r.group] || {}).filter((k) => k !== NO_CATEGORY),
+    item: (r) => Object.keys(groups[r.group]?.[ck(r)] || {}),
+    size: (r) => groups[r.group]?.[ck(r)]?.[r.item] || [],
   };
 
   // opens the + dialog; once the option is saved it is selected straight away
@@ -178,8 +191,6 @@ export default function DataEntry() {
               ))}
             </div>
           </div>
-          <label className="field"><span className="lbl">PO No.</span><input value={head.poNo} onChange={(e) => setH("poNo", e.target.value)} /></label>
-          <label className="field"><span className="lbl">PO Date</span><input type="date" value={head.poDate} onChange={(e) => setH("poDate", e.target.value)} /></label>
           <label className="field"><span className="lbl">Received on</span><input type="date" value={head.recdOn} onChange={(e) => setH("recdOn", e.target.value)} /></label>
           <label className="field"><span className="lbl">Bill No.<i className="req"> *</i></span><input value={head.billNo} onChange={(e) => setH("billNo", e.target.value)} /></label>
           <label className="field"><span className="lbl">Bill Date</span><input type="date" value={head.billDate} onChange={(e) => setH("billDate", e.target.value)} /></label>
@@ -211,18 +222,18 @@ export default function DataEntry() {
                   onChange={(v) => setRow(i, { category: v, item: "", size: "" })}
                   onAdd={() => openAdd("category", "Add category", { group: r.group }, (n) => setRow(i, { category: n, item: "", size: "" }), { hint: `Under ${r.group}` })}
                   onDelete={(n) => openDelete("category", "category", n, { group: r.group }, () => clearRows((x) => x.group === r.group && x.category === n, noChild), true)} />
-                <Pick label="Item" value={r.item} options={opts.item(r)} addDisabled={!r.category} addHint="Choose a Category first"
+                <Pick label="Item" value={r.item} options={opts.item(r)} addDisabled={!r.group} addHint="Choose an Item Group first"
                   onChange={(v) => setRow(i, { item: v, size: "" })}
-                  onAdd={() => openAdd("item", "Add item", { group: r.group, category: r.category }, (n) => setRow(i, { item: n, size: "" }), { hint: `Under ${r.group} › ${r.category}`, placeholder: "e.g. 8018" })}
-                  onDelete={(n) => openDelete("item", "item", n, { group: r.group, category: r.category }, () => clearRows((x) => x.group === r.group && x.category === r.category && x.item === n, { item: "", size: "" }), true)} />
+                  onAdd={() => openAdd("item", "Add item", { group: r.group, category: ck(r) }, (n) => setRow(i, { item: n, size: "" }), { hint: `Under ${r.group}${r.category ? " › " + r.category : ""}`,  })}
+                  onDelete={(n) => openDelete("item", "item", n, { group: r.group, category: ck(r) }, () => clearRows((x) => x.group === r.group && x.category === r.category && x.item === n, { item: "", size: "" }), true)} />
                 <Pick label="Size" value={r.size} options={opts.size(r)} addDisabled={!r.item} addHint="Choose an Item first"
                   onChange={(v) => setRow(i, { size: v })}
-                  onAdd={() => openAdd("size", "Add size", { group: r.group, category: r.category, item: r.item }, (n) => setRow(i, { size: n }), { hint: `Only for ${r.item}`, placeholder: "e.g. 5.00 x 450" })}
-                  onDelete={(n) => openDelete("size", "size", n, { group: r.group, category: r.category, item: r.item }, () => clearRows((x) => x.group === r.group && x.category === r.category && x.item === r.item && x.size === n, { size: "" }))} />
+                  onAdd={() => openAdd("size", "Add size", { group: r.group, category: ck(r), item: r.item }, (n) => setRow(i, { size: n }), { hint: `Only for ${r.item}`,  })}
+                  onDelete={(n) => openDelete("size", "size", n, { group: r.group, category: ck(r), item: r.item }, () => clearRows((x) => x.group === r.group && x.category === r.category && x.item === r.item && x.size === n, { size: "" }))} />
               </div>
               <div className="grid-line second">
                 <Pick label="Item Unit" value={r.unit} options={cat.units || []} onChange={(v) => setRow(i, { unit: v })}
-                  onAdd={() => openAdd("unit", "Add item unit", {}, (n) => setRow(i, { unit: n }), { hint: "Available for every item", placeholder: "e.g. Rolls" })}
+                  onAdd={() => openAdd("unit", "Add item unit", {}, (n) => setRow(i, { unit: n }), { hint: "Available for every item",  })}
                   onDelete={(n) => openDelete("unit", "item unit", n, {}, () => clearRows((x) => x.unit === n, { unit: "" }))} />
                 <label className="field"><span className="lbl">Qty</span><input type="number" min="0" step="any" value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} /></label>
                 <label className="field"><span className="lbl">Rate</span><input type="number" min="0" step="any" value={r.rate} onChange={(e) => setRow(i, { rate: e.target.value })} /></label>

@@ -8,6 +8,9 @@
 import { doc, onSnapshot, setDoc, updateDoc, arrayUnion, arrayRemove, deleteField, FieldPath } from "firebase/firestore";
 import { db } from "../firebase";
 
+// Hidden storage key for Items that have no Category (never shown in the Category list).
+export const NO_CATEGORY = "(None)";
+
 const ref = doc(db, "masters", "catalog");
 const sizes = ["3.15 x 350", "3.15 x 450", "4.00 x 450"];
 
