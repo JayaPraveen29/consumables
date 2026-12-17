@@ -4,7 +4,7 @@
 // everywhere (routing, nav, buttons).
 //
 //   Admin    (shown as "Web Dev / Admin") and Director -> everything, including Approvals
-//   Employee -> can enter and view consumable bills. Cannot open Approvals or delete bills.
+//   Employee -> same as Director for consumable bills (enter, view, edit, delete). Cannot open Approvals.
 
 export const ROLES = ["Admin", "Director", "Employee"];
 export const ROLE_LABELS = {
@@ -53,8 +53,8 @@ export function deleteBlockReason(me, target) {
   return "";
 }
 
-// Consumables entries: enter + view -> every approved user. Editing or deleting a saved bill -> Director / Admin only.
+// Consumables entries: enter + view -> every approved user. Enter, view, edit and delete saved bills -> every approved user (Employee, Director, Admin).
 export const canUseEntries = hasDataEntryAccess;
-export const canDeleteBills = isApprover;
+export const canDeleteBills = hasDataEntryAccess;
 
-export const canEditBills = isApprover;
+export const canEditBills = hasDataEntryAccess;
